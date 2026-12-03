@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grupo Lince Ponto</title>
+<style>
+:root{--bg:#f6f4ef;--card:#fff;--tx:#1c1a16;--mut:#7a746a;--pri:#c8791a;--bd:#e4dfd5;--ok:#2e8b57;--no:#c0392b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15130f;--card:#201d17;--tx:#f1ede4;--mut:#9d968a;--bd:#352f26}}
+:root[data-theme="dark"]{--bg:#15130f;--card:#201d17;--tx:#f1ede4;--mut:#9d968a;--bd:#352f26}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.w{max-width:520px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:0}h2{font-size:17px;margin:18px 0 8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin:10px 0}
+input,select{width:100%;padding:12px;margin:5px 0;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font-size:16px}
+button{padding:13px;border:0;border-radius:10px;background:var(--pri);color:#fff;font-size:16px;font-weight:600;width:100%;margin:5px 0}
+button.s{background:var(--bd);color:var(--tx);width:auto;padding:8px 12px;font-size:14px}
+button.d{background:var(--no)}button:disabled{opacity:.4}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:12px 0}.tabs button{width:auto;white-space:nowrap;background:var(--card);color:var(--tx);border:1px solid var(--bd)}.tabs .on{background:var(--pri);color:#fff}
+.clk{font-size:52px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums}
+.c{text-align:center;color:var(--mut)}.m{color:var(--mut);font-size:14px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--bd)}
+.row:last-child{border:0}.ok{color:var(--ok)}.no{color:var(--no)}
+img.t{width:38px;height:38px;border-radius:8px;object-fit:cover}
+.g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}.g input{padding:8px}
+.lg label{display:block;font-size:13px;color:var(--mut);margin-top:10px}.lg input{font-size:20px;padding:15px;border-radius:12px}.lg input.pn{letter-spacing:6px}
+.pw{position:relative}.pw .eye{position:absolute;right:4px;top:5px;width:auto;margin:0;padding:10px;background:none;color:var(--mut);font-size:18px}
+.logo{width:84px;height:84px;margin:30px auto 8px;border-radius:24px;background:var(--pri);display:flex;align-items:center;justify-content:center;font-size:46px}
+</style></head><body><div class="w" id="app"></div>
+<script>
+const $=s=>document.querySelector(s);
+let db={emps:[],recs:[],rel:{},tol:10};
+try{const s=JSON.parse(localStorage.getItem('lince')||'null');if(s)db=s}catch(e){}
+const save=()=>{try{localStorage.setItem('lince',JSON.stringify(db))}catch(e){alert('Armazenamento cheio.')}};
+const pad=n=>String(n).padStart(2,'0');
+const dstr=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const hm=d=>pad(d.getHours())+':'+pad(d.getMinutes());
+const mins=t=>{const[a,b]=t.split(':');return +a*60+ +b};
+const fh=m=>Math.floor(m/60)+'h'+pad(Math.round(m%60));
+const TIPOS=['Entrada','Saída almoço','Entrada almoço','Saída'];
+let user=null,tab='hoje',lt='func',pend=null;
+
+function render(){
+ if(!user){$('#app').innerHTML=`<h1 class="c" style="margin-top:40px">Grupo Lince</h1><p class="c">Controle de ponto</p>
+ <div class="tabs"><button class="${lt=='func'?'on':''}" onclick="lt='func';render()">Funcionário</button><button class="${lt=='adm'?'on':''}" onclick="lt='adm';render()">ADM</button></div>
+ <div class="card lg"><label>${lt=='adm'?'Login':'CPF'}</label>${lt=='adm'?'<input id="u" placeholder="Login" autocapitalize="none" autocomplete="username" onkeydown="if(event.key==\'Enter\')$(\'#p\').focus()">':'<input id="u" placeholder="000.000.000-00" inputmode="numeric" pattern="[0-9]*" maxlength="14" oninput="this.value=mk(this.value)" onkeydown="if(event.key==\'Enter\')$(\'#p\').focus()">'}
+ <label>Senha</label><div class="pw"><input id="p" class="pn" type="password" placeholder="••••••" inputmode="numeric" pattern="[0-9]*" maxlength="12" oninput="this.value=this.value.replace(/\D/g,'')" onkeydown="if(event.key=='Enter')login()"><button type="button" class="eye" onclick="eye()">👁</button></div>
+ <button style="margin-top:16px;padding:16px;font-size:18px" onclick="login()">Entrar</button><div id="er" class="no m c" style="margin-top:8px"></div></div>`;return}
+ user.adm?renderAdm():renderFunc();
+}
+function login(){
+ const u=$('#u').value.trim(),p=$('#p').value;
+ if(lt=='adm'){if(u.toLowerCase()=='lince'&&p=='241185'){user={adm:1};tab='hoje';render()}else $('#er').textContent='Login ou senha inválidos.';return}
+ const e=db.emps.find(x=>x.cpf==u.replace(/\D/g,'')&&x.senha==p);
+ if(e){user={adm:0,cpf:e.cpf};render()}else $('#er').textContent='CPF ou senha inválidos. Peça o cadastro ao ADM.';
+}
+const out=()=>{user=null;render()};
+function mk(v){v=v.replace(/\D/g,'').slice(0,11);return v.replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d)/,'$1.$2').replace(/(\d{3})(\d{1,2})$/,'$1-$2')}
+function eye(){const p=$('#p');p.type=p.type=='password'?'text':'password'}
+const bar=t=>`<div class="row"><h1>${t}</h1><button class="s" onclick="out()">Sair</button></div>`;
+
+function status(e){
+ const d=dstr(new Date()),n=db.recs.filter(r=>r.cpf==e.cpf&&r.date==d).length;
+ if(e.fer&&e.fer.ini&&e.fer.fim&&d>=e.fer.ini&&d<=e.fer.fim)return{n,b:'Você está de férias.'};
+ if(n==0&&!db.rel[e.cpf+'|'+d]&&mins(hm(new Date()))>mins(e.ent)+db.tol)return{n,b:'Horário de entrada ultrapassado. Somente o ADM pode liberar seu acesso.',late:1};
+ return{n,b:''};
+}
+function renderFunc(){
+ const e=db.emps.find(x=>x.cpf==user.cpf);if(!e)return out();
+ const s=status(e),d=dstr(new Date()),rs=db.recs.filter(r=>r.cpf==e.cpf&&r.date==d);
+ $('#app').innerHTML=bar('Olá, '+e.nome.split(' ')[0])+`<div class="card"><div class="clk" id="clk"></div><div class="c" id="dt"></div><div class="c m">Horário: ${e.ent} – ${e.sai}</div></div>
+ ${s.b?`<div class="card no">${s.b}</div>`:''}
+ <input type="file" id="ph" accept="image/*" capture="user" hidden onchange="shot(this)">
+ ${TIPOS.map((t,i)=>`<button ${s.b||i!=s.n?'disabled':''} onclick="pend='${t}';$('#ph').click()">📷 ${t}</button>`).join('')}
+ <h2>Registros de hoje</h2><div class="card">${rs.map(r=>`<div class="row"><span><img class="t" src="${r.foto}"> ${r.tipo}</span><b>${r.time}</b></div>`).join('')||'<span class="m">Nenhum registro.</span>'}</div>`;
+ tick();
+}
+function tick(){const c=$('#clk');if(!c)return;const n=new Date();c.textContent=pad(n.getHours())+':'+pad(n.getMinutes())+':'+pad(n.getSeconds());$('#dt').textContent=n.toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'long',year:'numeric'})}
+setInterval(tick,1000);
+function shot(i){
+ const f=i.files[0];i.value='';if(!f||!pend)return;
+ const e=db.emps.find(x=>x.cpf==user.cpf),s=status(e);
+ if(s.b||TIPOS[s.n]!=pend){alert(s.b||'Sequência inválida.');return render()}
+ const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{
+  const c=document.createElement('canvas'),k=200/Math.max(im.width,im.height);c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+  const n=new Date();db.recs.push({cpf:e.cpf,date:dstr(n),time:hm(n)+':'+pad(n.getSeconds()),tipo:pend,foto:c.toDataURL('image/jpeg',.6)});save();render()};im.src=r.result};r.readAsDataURL(f);
+}
+
+function renderAdm(){
+ const T=[['hoje','Hoje'],['cad','Cadastro'],['hor','Horário'],['fer','Férias'],['ext','Horas extras']];
+ let h=bar('Painel ADM')+`<div class="tabs">${T.map(t=>`<button class="${tab==t[0]?'on':''}" onclick="tab='${t[0]}';render()">${t[1]}</button>`).join('')}</div>`;
+ const none='<div class="card m">Nenhum funcionário cadastrado.</div>';
+ if(tab=='hoje'){const d=dstr(new Date());
+  h+=db.emps.length?`<div class="card">${db.emps.map(e=>{const s=status(e),rs=db.recs.filter(r=>r.cpf==e.cpf&&r.date==d);
+   return `<div class="row"><div><b>${e.nome}</b><div class="m">${rs.map(r=>r.tipo+' '+r.time.slice(0,5)).join(' · ')||'Sem registros'}</div>${s.late?'<div class="no m">Atrasado – acesso bloqueado</div>':''}${db.rel[e.cpf+'|'+d]?'<div class="ok m">Acesso liberado pelo ADM</div>':''}</div>${s.late?`<button class="s" onclick="lib('${e.cpf}')">Liberar</button>`:''}</div>`}).join('')}</div>`:none}
+ if(tab=='cad')h+=`<div class="card"><input id="n" placeholder="Nome completo"><input id="c" placeholder="CPF" inputmode="numeric"><input id="s" placeholder="Senha numérica (mín. 4 dígitos)" inputmode="numeric" pattern="[0-9]*" maxlength="12" oninput="this.value=this.value.replace(/\D/g,'')"><div class="m">Entrada / Saída / Almoço (min)</div><div class="g"><input id="en" type="time" value="08:00"><input id="sa" type="time" value="17:00"><input id="al" type="number" value="60"></div><button onclick="add()">Cadastrar funcionário</button></div>
+  <h2>Cadastrados</h2>${db.emps.length?`<div class="card">${db.emps.map(e=>`<div class="row"><div><b>${e.nome}</b><div class="m">CPF ${e.cpf}</div></div><button class="s d" onclick="del('${e.cpf}')">Excluir</button></div>`).join('')}</div>`:none}`;
+ if(tab=='hor')h+=`<div class="card">Tolerância de entrada (min)<input type="number" value="${db.tol}" onchange="db.tol=+this.value;save()"><div class="m">Após esse prazo, o app bloqueia a entrada até o ADM liberar.</div></div>`+(db.emps.map(e=>`<div class="card"><b>${e.nome}</b><div class="g"><input type="time" value="${e.ent}" onchange="upd('${e.cpf}','ent',this.value)"><input type="time" value="${e.sai}" onchange="upd('${e.cpf}','sai',this.value)"><input type="number" value="${e.alm}" onchange="upd('${e.cpf}','alm',+this.value)"></div><div class="m">Entrada · Saída · Almoço (min)</div></div>`).join('')||none);
+ if(tab=='fer')h+=db.emps.length?`<div class="card"><select id="fe">${db.emps.map(e=>`<option value="${e.cpf}">${e.nome}</option>`).join('')}</select><div class="m">Início</div><input id="fi" type="date"><div class="m">Fim</div><input id="ff" type="date"><button onclick="fer()">Salvar férias</button></div>
+  <div class="card">${db.emps.map(e=>`<div class="row"><span>${e.nome}</span>${e.fer&&e.fer.ini?`<span class="m">${e.fer.ini.split('-').reverse().join('/')} a ${e.fer.fim.split('-').reverse().join('/')} <button class="s" onclick="upd('${e.cpf}','fer',null)">✕</button></span>`:'<span class="m">—</span>'}</div>`).join('')}</div>`:none;
+ if(tab=='ext')h+=ext()||none;
+ $('#app').innerHTML=h;
+}
+function add(){
+ const nome=$('#n').value.trim(),cpf=$('#c').value.replace(/\D/g,''),senha=$('#s').value;
+ if(!nome||cpf.length!=11||!/^\d{4,}$/.test(senha))return alert('Preencha nome, CPF com 11 dígitos e senha numérica de no mínimo 4 dígitos.');
+ if(db.emps.some(e=>e.cpf==cpf))return alert('CPF já cadastrado.');
+ db.emps.push({nome,cpf,senha,ent:$('#en').value,sai:$('#sa').value,alm:+$('#al').value||0,fer:null});save();render();
+}
+function del(c){if(confirm('Excluir funcionário?')){db.emps=db.emps.filter(e=>e.cpf!=c);save();render()}}
+function upd(c,k,v){db.emps.find(e=>e.cpf==c)[k]=v;save();render()}
+function lib(c){db.rel[c+'|'+dstr(new Date())]=1;save();render()}
+function fer(){const i=$('#fi').value,f=$('#ff').value;if(!i||!f||f<i)return alert('Datas inválidas.');upd($('#fe').value,'fer',{ini:i,fim:f})}
+function ext(){
+ let o='';
+ db.emps.forEach(e=>{
+  const ds=[...new Set(db.recs.filter(r=>r.cpf==e.cpf).map(r=>r.date))].sort().reverse(),rows=[];let tot=0;
+  ds.forEach(d=>{const g=t=>{const r=db.recs.find(x=>x.cpf==e.cpf&&x.date==d&&x.tipo==t);return r?mins(r.time):null};
+   const a=g('Entrada'),b=g('Saída'),so=g('Saída almoço'),eo=g('Entrada almoço');if(a==null||b==null)return;
+   const w=b-a-(so!=null&&eo!=null?eo-so:0),x=Math.max(0,w-(mins(e.sai)-mins(e.ent)-e.alm));tot+=x;
+   rows.push(`<div class="row"><span>${d.split('-').reverse().join('/')}</span><span class="m">${fh(w)} trab.</span><b class="${x?'ok':''}">+${fh(x)}</b></div>`)});
+  o+=`<div class="card"><div class="row"><b>${e.nome}</b><b class="ok">Total ${fh(tot)}</b></div>${rows.join('')||'<span class="m">Sem jornadas completas.</span>'}</div>`});
+ return o;
+}
+render();
+</script></body></html>
